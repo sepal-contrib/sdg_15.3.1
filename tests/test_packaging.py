@@ -175,13 +175,14 @@ def test_dev_and_app_extras_exist() -> None:
     # OPTION_KEYS / BAR_SERIES_KEYS / SANKEY_SERIES_KEYS from the ipecharts 1.0.x
     # sources, so a dropped version floor here is a real regression -- and one a
     # substring check already missed once.
-    # Exact equality, restored now that pysepal is a plain floor again: the
+    # Exact equality, restored now that pysepal is a plain range again: the
     # `app` extra briefly carried a git direct reference, because
     # `MapApp.right_panel_footer` (which `app/tabs.py` renders Back/Next into)
     # was merged but unreleased. The native MapApp `app/page.py` uses is new in
     # 4.2.0, so the floor is at least that -- and an older 4.x must NOT satisfy
-    # this extra, or `app/page.py` has no shell to import.
-    assert extras["app"] == ["solara", "pysepal>=4.2.0", "ipecharts>=1.4.2"]
+    # this extra, or `app/page.py` has no shell to import. The export package
+    # it imports is new in 4.4, and pysepal 5 drops the ipyvuetify 2 widgets.
+    assert extras["app"] == ["solara", "pysepal>=4.4.1,<5", "ipecharts>=1.4.2"]
 
 
 def test_only_the_domain_and_app_packages_are_discovered() -> None:

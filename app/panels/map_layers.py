@@ -39,8 +39,8 @@ import ee
 import reacton.ipyvuetify as rv
 import solara
 from pysepal.solara.components.export import ExportSource
-from pysepal.solara.components.export_dialog import ExportDialog
-from pysepal.solara.components.export_hook import ExportDialogController, use_export_dialog
+from pysepal.solara.components.export.dialog import ExportDialog
+from pysepal.solara.components.export.hook import ExportDialogController, use_export_dialog
 from pysepal.solara.notifications import use_notifications
 from reacton.ipyvue import use_event
 
