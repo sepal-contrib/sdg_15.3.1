@@ -70,7 +70,9 @@ jobs:
 
       - name: Install the package and test extras
         shell: micromamba-shell {0}
-        run: pip install -e ".[dev]"
+        # numpy<2 keeps conda's numpy: pip would replace it for pandas-stubs
+        # 3.1.2+ (numpy>=2), and conda's pyogrio, built on numpy 1, then fails.
+        run: pip install -e ".[dev]" "numpy<2"
 
       - name: Run the offline suite
         shell: micromamba-shell {0}
