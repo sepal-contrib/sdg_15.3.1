@@ -30,7 +30,7 @@ app = [
     # `app/` imports `pysepal.i18n`, and `app/page.py` builds on the native
     # `pysepal.solara.components.map_app.MapApp`, new in 4.2.0, so the floor
     # must not drop below that; it tracks the latest 4.x.
-    "pysepal>=4.2.0",
+    "pysepal>=4.4.1,<5",
     # tests/test_plots.py transcribes OPTION_KEYS / BAR_SERIES_KEYS / SANKEY_SERIES_KEYS
     # from the ipecharts 1.0.x sources; an unfloored install could resolve a later
     # release whose ECharts option schema no longer matches those rosters. 1.4.2 is
