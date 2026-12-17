@@ -13,6 +13,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+try:  # solara >= 1.69 renders Markdown into its own widget, with the HTML in `html`
+    from solara.components.markdown import MarkdownWidget
+except ImportError:
+    MarkdownWidget = None
+
 __all__ = (
     "alert_texts",
     "cell_texts",
@@ -33,14 +38,17 @@ def markdown_texts(node: object) -> list[str]:
     """Every rendered markdown paragraph under ``node``, in tree order.
 
     Reads the real render tree (each ``solara.Markdown`` becomes a
-    ``VuetifyTemplate`` whose ``template`` embeds the rendered HTML), so this
+    ``MarkdownWidget`` holding the rendered HTML in ``html``, or, before
+    solara 1.69, a ``VuetifyTemplate`` whose ``template`` embeds it), so this
     sees exactly what a user would: not just that the component "did not
     raise", but which text -- the description, a selection, a validation
     problem -- actually appears.
     """
     texts = []
     template = getattr(node, "template", None)
-    if isinstance(template, str) and "solara-markdown" in template:
+    if MarkdownWidget is not None and isinstance(node, MarkdownWidget):
+        texts.append(node.html.strip())
+    elif isinstance(template, str) and "solara-markdown" in template:
         match = _MARKDOWN_RE.search(template)
         if match:
             texts.append(match.group(1).strip())
