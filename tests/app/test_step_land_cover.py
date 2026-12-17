@@ -570,7 +570,7 @@ def test_every_label_and_the_description_route_through_msg(monkeypatch):
     """
 
     def _fake_msg(key: str, **_: object) -> str:
-        return f"<{key}>"
+        return f"[{key}]"
 
     monkeypatch.setattr("app.steps.land_cover.msg", _fake_msg)
     monkeypatch.setattr("app.steps.period_override.msg", _fake_msg)
@@ -587,33 +587,33 @@ def test_every_label_and_the_description_route_through_msg(monkeypatch):
     texts = markdown_texts(box)
     # AssetSelectComponent's own label is pysepal's, not this step's -- the
     # picker gets its label from the catalogue via a caption above it instead.
-    assert "<p><land_cover.start_asset></p>" in texts
-    assert "<p><land_cover.end_asset></p>" in texts
+    assert "<p>[land_cover.start_asset]</p>" in texts
+    assert "<p>[land_cover.end_asset]</p>" in texts
 
     source = _select(box)
-    assert source.label == "<land_cover.source>"
-    assert source.v_model == "<land_cover.custom>"
+    assert source.label == "[land_cover.source]"
+    assert source.v_model == "[land_cover.custom]"
 
-    assert _checkbox(box).label == "<period_override.toggle>"
+    assert _checkbox(box).label == "[period_override.toggle]"
 
     period_start, period_end = _period_selects(box)
-    assert period_start.label == "<land_cover.period_start>"
-    assert period_end.label == "<land_cover.period_end>"
+    assert period_start.label == "[land_cover.period_start]"
+    assert period_end.label == "[land_cover.period_end]"
 
     slider = _slider(box)
-    assert slider.label == "<land_cover.water_mask>"
+    assert slider.label == "[land_cover.water_mask]"
 
 
 def test_the_other_arm_note_routes_through_msg(monkeypatch):
     def _fake_msg(key: str, **_: object) -> str:
-        return f"<{key}>"
+        return f"[{key}]"
 
     monkeypatch.setattr("app.steps.land_cover.msg", _fake_msg)
 
     spec = solara.reactive(default_spec(water_mask=PixelValueMask(value=5)))
     box, rc = solara.render(LandCoverStep(spec=spec), handle_error=False)
     assert rc is not None
-    assert "<p><land_cover.water_mask_other_arm></p>" in markdown_texts(box)
+    assert "<p>[land_cover.water_mask_other_arm]</p>" in markdown_texts(box)
 
 
 @pytest.mark.parametrize(

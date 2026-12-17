@@ -7,9 +7,9 @@ checked against itself. This file is the check against reality -- it asks each
 real collection for the year of its own first and last image and asserts the
 constant still matches.
 
-Marked ``network`` throughout, so the PR gate (``pytest -m "not network"``) never
-selects it and the nightly workflow (``pytest -m network``) is the only thing that
-runs it; the round-trip cost (eleven ``getInfo()`` calls, two of them -- Sentinel 2
+The live check is marked ``network``, so the PR gate (``pytest -m "not network"``)
+never selects it and the nightly workflow (``pytest -m network``) is the only thing
+that runs it; the round-trip cost (eleven ``getInfo()`` calls, two of them -- Sentinel 2
 and every Landsat collection -- against tens of millions of scenes) is real and is
 not something a PR should pay.
 
@@ -30,6 +30,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 import ee
@@ -43,6 +44,11 @@ from sdg1531.catalog import SENSORS, SensorInfo
 # lags real time by months), tight enough that a mission going dark for good is
 # still caught well before the roster becomes a year stale.
 _STILL_ACTIVE_WITHIN_YEARS = 2
+
+# The first calendar year `_real_year_bounds` looks at. It must precede every
+# real first_year (Landsat 4's 1982 is the earliest in SENSORS) with room to
+# spare, so a first_year typed too late is still caught by an earlier image.
+_SCAN_FROM_YEAR = 1970
 
 
 def _initialize() -> None:
@@ -82,24 +88,33 @@ def _initialize() -> None:
 def _real_year_bounds(collection_id: str) -> tuple[int, int]:
     """The year of ``collection_id``'s first and last image, by ``system:time_start``.
 
-    ``limit(1, property, ascending)`` rather than ``sort().first()``: both ends are
-    still picked server-side, but a full ``sort()`` over Sentinel 2's tens of
-    millions of scenes once timed out Earth Engine's own compute budget
-    (``EEException: Computation timed out``, measured running this file's first
-    draft) where ``limit()`` -- GEE's documented top-N idiom -- does not, because
-    it never has to order the whole collection to answer "which N are smallest".
+    Asks, in one ``getInfo()``, whether each calendar year since
+    ``_SCAN_FROM_YEAR`` holds any image (``filterDate(...).limit(1).size()``), and
+    returns the first and last year that does. Nothing is ordered and an unsorted
+    ``limit(1)`` needs only one match, so it stays cheap on the largest
+    collection: about 2 s for Sentinel 2, where the sorted query below ran for
+    13 minutes and then failed.
+
+    Asking for the extreme image directly does not scale: both a full ``sort()``
+    and ``limit(1, "system:time_start", ascending)`` order every scene, and over
+    Sentinel 2 both exceed Earth Engine's compute budget (``EEException:
+    Computation timed out``). The ``limit()`` form held until the nightly of
+    2026-12-14 and has timed out every night since.
     """
     collection = ee.ImageCollection(collection_id)
-    earliest = ee.Image(collection.limit(1, "system:time_start", True).first())
-    latest = ee.Image(collection.limit(1, "system:time_start", False).first())
-    lo_ms, hi_ms = ee.List(
-        [earliest.get("system:time_start"), latest.get("system:time_start")]
+    years = range(_SCAN_FROM_YEAR, datetime.datetime.now(tz=datetime.UTC).year + 1)
+    counts = ee.List(
+        [collection.filterDate(f"{y}-01-01", f"{y + 1}-01-01").limit(1).size() for y in years]
     ).getInfo()
-    return _year_of(lo_ms), _year_of(hi_ms)
+    return _first_and_last_year(collection_id, dict(zip(years, counts, strict=True)))
 
 
-def _year_of(epoch_ms: float) -> int:
-    return datetime.datetime.fromtimestamp(epoch_ms / 1000, tz=datetime.UTC).year
+def _first_and_last_year(collection_id: str, counts: Mapping[int, int]) -> tuple[int, int]:
+    """The first and last year in ``counts`` with a non-zero image count."""
+    present = [year for year, count in counts.items() if count]
+    if not present:
+        raise ValueError(f"{collection_id} has no image dated {min(counts)} or later")
+    return min(present), max(present)
 
 
 def _collection_ids(info: SensorInfo) -> tuple[str, ...]:
@@ -153,3 +168,16 @@ def test_sensor_bounds_fail_loudly_without_a_credential(
 
     with pytest.raises(RuntimeError, match="EARTHENGINE_TOKEN"):
         _initialize()
+
+
+def test_the_bounds_are_the_first_and_last_year_holding_an_image() -> None:
+    """Empty years at either end, and gaps inside, do not move a bound."""
+    counts = {2013: 0, 2014: 0, 2015: 1, 2016: 0, 2017: 1, 2018: 0}
+
+    assert _first_and_last_year("SOME/COLLECTION", counts) == (2015, 2017)
+
+
+def test_a_collection_with_no_image_fails_by_name() -> None:
+    """An empty answer must name the collection, not fail inside ``min()``."""
+    with pytest.raises(ValueError, match="SOME/COLLECTION"):
+        _first_and_last_year("SOME/COLLECTION", {2014: 0, 2015: 0})
