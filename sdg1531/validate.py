@@ -38,7 +38,10 @@ note 4.
    period lying entirely after the CCI record, where soil_organic_carbon.py:161
    selected a negative band index. This one WAS a recorded port decision, unlike
    note 1; it is here because it still refuses configurations
-   the legacy ran -- s04, s08, s24 and s27 in the corpus.
+   the legacy ran -- s04 and s08 in the corpus. ``soc_start_after_end`` (fatal)
+   rejects a reversed SOC period, the same negative index reached the other way
+   -- s24 and s27, a 2023 start with a 2012 end override. A zero-length period
+   stays legal.
 3. **Behaviour-changing.** ``non_finite_climate_coefficient`` (fatal,
    :func:`_climate_problems`) rejects ``nan``/``inf``. Nothing in the legacy ever
    range-checks ``conversion_coef``; only the widget's own ``[0, 1]`` bounds
@@ -200,7 +203,20 @@ def _soc_period_problems(spec: RunSpec) -> tuple[Problem, ...]:
         # soil_organic_carbon.py:12-14 — the clamped end year
         end_esa = _clamp_cci(end)
         effective_start = max(start, LAND_COVER_FIRST_YEAR) if clamp_start else start
-        if end_esa - effective_start < 0:
+        if start > end:
+            # Compared before the clamp, which would lift a pre-1992 end past the start.
+            # `>`, not land cover's `>=`: a zero-length SOC span is legal.
+            problems.append(
+                Problem(
+                    field="periods.soc.start",
+                    code="soc_start_after_end",
+                    message=(
+                        "The soil organic carbon start year must not be later than the end year."
+                    ),
+                    fatal=True,
+                )
+            )
+        elif end_esa - effective_start < 0:
             # soil_organic_carbon.py:161 — a negative band index
             problems.append(
                 Problem(
@@ -221,7 +237,7 @@ def _soc_period_problems(spec: RunSpec) -> tuple[Problem, ...]:
 def _land_cover_period_problems(spec: RunSpec) -> tuple[Problem, ...]:
     """The land cover period, after resolve.py:241-242 clamps BOTH of its endpoints.
 
-    Two holes this closes. First, ``periods.overall`` is the only period whose order is
+    Two holes this closes. First, ``periods.overall`` was the only period whose order was
     checked (:func:`_base_period_problems`), so an inverted land cover override reached
     the decoders unchallenged. Second, because both endpoints go through the CCI clamp, a
     period lying wholly outside the record collapses onto a single year:

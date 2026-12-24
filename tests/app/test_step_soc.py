@@ -324,6 +324,18 @@ def test_every_label_and_the_description_route_through_msg(monkeypatch):
             ],
         ),
         (
+            # Reversed, with both years inside the CCI record: the message has
+            # to name the order, not the end of the record.
+            default_spec(periods=replace(default_spec().periods, soc=PeriodOverride(2015, 2010))),
+            [],
+            [
+                (
+                    "error",
+                    "The soil organic carbon start year must not be later than the end year.",
+                )
+            ],
+        ),
+        (
             # A fatal problem belonging to ANOTHER step (missing AOI) -- the
             # case that actually distinguishes `problems_for("soc", ...)`
             # from `validate(...)`. The override is still unset here, so the

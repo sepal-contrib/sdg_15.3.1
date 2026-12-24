@@ -223,6 +223,38 @@ def test_soc_period_ending_at_the_cci_ceiling_does_not_collapse():
     assert "soc_period_collapses" not in codes(spec)
 
 
+def test_an_inverted_soc_override_is_reported_as_an_order_problem():
+    """It used to surface as ``soc_period_collapses``, whose message sends the user to
+    the end of the CCI record when both years are well inside it."""
+    problem = only(BASE.evolve(periods=soc(start=2015, end=2010)), "soc_start_after_end")
+    assert problem.field == "periods.soc.start"
+    assert problem.fatal is True
+    assert "soc_start_after_end" not in codes(BASE)
+
+
+def test_an_inverted_soc_period_is_not_also_reported_as_a_collapse():
+    """One user error, one message, including when both years are past the CCI ceiling."""
+    for start, end in ((2015, 2010), (2030, 2025)):
+        assert "soc_period_collapses" not in codes(BASE.evolve(periods=soc(start=start, end=end)))
+
+
+def test_a_soc_start_override_past_the_inherited_end_is_an_inverted_period():
+    # BASE's overall period ends in 2015 and the override leaves the end unset
+    assert "soc_start_after_end" in codes(BASE.evolve(periods=soc(start=2018)))
+
+
+def test_an_inverted_soc_period_before_the_cci_floor_is_refused_too():
+    """The end year clamps UP to 1992, past the start, so the band index alone never
+    caught this one and it passed validation."""
+    for compatibility in (Compatibility(), Compatibility(clamp_soc_start_year=True)):
+        spec = BASE.evolve(periods=soc(start=1990, end=1985), compatibility=compatibility)
+        assert "soc_start_after_end" in codes(spec)
+
+
+def test_a_zero_length_soc_period_is_not_an_order_problem():
+    assert "soc_start_after_end" not in codes(BASE.evolve(periods=soc(start=2010, end=2010)))
+
+
 def test_short_state_period_is_fatal():
     """productivity.py:198-200 — ``rangeContains("year", start, end - 3)`` is
     empty for any state period shorter than four years, the reduction over it
