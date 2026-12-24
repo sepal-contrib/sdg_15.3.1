@@ -737,11 +737,14 @@ EXPECTED_OFF_GRAPH: dict[str, OffGraph] = {
             "the CCI record, where soil_organic_carbon.py:161 selected a NEGATIVE "
             "band index and computed something. Unlike the land-cover rules this "
             "one WAS a recorded port decision -- but it still refuses runs the "
-            "legacy performed: s04, s08, s24 and s27."
+            "legacy performed: s04 and s08. soc_start_after_end (fatal) rejects a "
+            "reversed SOC period, the same negative index: s24 and s27."
         ),
         "tests": (
             "test_soc_period_collapses_is_fatal",
             "test_soc_period_ending_at_the_cci_ceiling_does_not_collapse",
+            "test_an_inverted_soc_override_is_reported_as_an_order_problem",
+            "test_an_inverted_soc_period_before_the_cci_floor_is_refused_too",
         ),
     },
     "non_finite_climate_coefficient": {
